@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KoeFormant Studio - 物理声道モデル日本語音声合成</title>
+  <title>KoeFormant Studio - 物理声道モデル＆マルチボイス日本語音声合成</title>
   <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <style>
     :root {
@@ -34,7 +34,6 @@
       line-height: 1.45;
     }
 
-    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -69,7 +68,6 @@
       margin: 0;
       font-size: 15px;
       font-weight: 700;
-      letter-spacing: 0.02em;
     }
 
     .preset-toolbar {
@@ -133,7 +131,6 @@
       color: var(--danger);
     }
 
-    /* Status & Error Banner */
     #statusBanner {
       display: none;
       margin: 10px 16px 0;
@@ -157,10 +154,9 @@
       color: #bae6fd;
     }
 
-    /* Main Layout */
     .workspace {
       display: grid;
-      grid-template-columns: 420px 1fr;
+      grid-template-columns: 440px 1fr;
       gap: 14px;
       padding: 14px 16px 28px;
       max-width: 1600px;
@@ -178,14 +174,13 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
 
     .section-title {
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       color: var(--accent);
       display: flex;
       align-items: center;
@@ -194,9 +189,63 @@
       padding-bottom: 6px;
     }
 
+    /* Voice Selector Box */
+    .voice-select-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .engine-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      background: var(--bg-input);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .engine-btn {
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .engine-btn.active {
+      background: var(--accent-dim);
+      color: #fff;
+      border: 1px solid var(--accent);
+    }
+
+    .voice-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .voice-row select {
+      flex: 1;
+      font-size: 12px;
+      padding: 6px 8px;
+    }
+
+    .voice-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
     textarea#speechText {
       width: 100%;
-      min-height: 115px;
+      min-height: 105px;
       resize: vertical;
       font-size: 14px;
       line-height: 1.6;
@@ -210,12 +259,11 @@
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text-muted);
-      max-height: 58px;
+      max-height: 54px;
       overflow-y: auto;
       word-break: break-all;
     }
 
-    /* Transport & Waveform */
     .transport-bar {
       display: flex;
       flex-wrap: wrap;
@@ -228,7 +276,7 @@
       background: #0b0d12;
       border: 1px solid var(--border);
       border-radius: 6px;
-      height: 110px;
+      height: 100px;
       overflow: hidden;
       cursor: pointer;
     }
@@ -260,15 +308,13 @@
       transition: width 0.08s linear;
     }
 
-    /* Export Box */
     .export-grid {
       display: grid;
-      grid-template-columns: 1fr 110px auto;
+      grid-template-columns: 1fr 105px auto;
       gap: 6px;
       align-items: center;
     }
 
-    /* Tabs */
     .tabs {
       display: flex;
       flex-wrap: wrap;
@@ -302,7 +348,6 @@
       display: grid;
     }
 
-    /* Parameter Control Card (Dial + Slider + Number) */
     .param-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -381,16 +426,6 @@
       padding: 3px 6px;
       text-align: right;
     }
-
-    .preset-quick {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-    .preset-quick button {
-      font-size: 11px;
-      padding: 4px 8px;
-    }
   </style>
 </head>
 <body>
@@ -415,22 +450,61 @@
 </div>
 
 <main class="workspace">
-  <!-- Left Column: Text, Transport, Waveform, MP3 Export -->
+  <!-- Left Column -->
   <section class="panel">
     <div class="section-title">
-      <span>1. 日本語テキスト入力・音韻解析</span>
+      <span>1. 音声・声質モデル選択</span>
+      <span id="activeEngineBadge" style="color:var(--accent-2);font-family:var(--font-mono);">独自物理声道エンジン</span>
+    </div>
+
+    <div class="voice-select-box">
+      <div class="engine-toggle">
+        <button type="button" class="engine-btn active" id="modeCustomBtn" onclick="setEngineMode('custom')">
+          🧬 独自物理声道エンジン
+        </button>
+        <button type="button" class="engine-btn" id="modeSystemBtn" onclick="setEngineMode('system')">
+          🔊 端末・OS標準ボイス
+        </button>
+      </div>
+
+      <!-- Custom Formant Voice Selector -->
+      <div id="customVoiceSelectorWrap">
+        <div class="voice-row">
+          <select id="customVoiceSelect" onchange="applyVoicePreset(this.value)">
+            <option value="standard">01. 標準ナチュラル（バランス型・中音域）</option>
+            <option value="female">02. クリアソプラノ（高め・明瞭な女性声風）</option>
+            <option value="anime">03. ブライトハイトーン（明るく張りのあるアニメ風）</option>
+            <option value="boy">04. 少年ボイス（短め声道・軽快な中高音）</option>
+            <option value="narrator">05. 落ち着いたナレーター（安定感・滑らか）</option>
+            <option value="deep">06. 重厚バリトン（低音・太く響く男性声風）</option>
+            <option value="elder">07. 渋み・深みボイス（低め・わずかな揺らぎ）</option>
+            <option value="whisper">08. ソフトウィスパー（息混じり・ささやき風）</option>
+            <option value="robot">09. メカ・アンドロイド（抑揚固定・硬質共鳴）</option>
+          </select>
+        </div>
+        <div class="voice-note" style="margin-top:5px;">
+          ※右側の34パラメータで声帯・声道・フォルマントを自由に改造でき、MP3書き出しにも対応します。
+        </div>
+      </div>
+
+      <!-- OS / Browser Built-in Voice Selector -->
+      <div id="systemVoiceSelectorWrap" style="display:none;">
+        <div class="voice-row">
+          <select id="systemVoiceSelect"></select>
+          <button type="button" onclick="populateSystemVoices()" title="音声リストを再取得" style="padding:5px 8px;">↻</button>
+        </div>
+        <div class="voice-note" style="margin-top:5px;">
+          ※お使いの端末（iPad/Mac/Windows等）内蔵の読み上げ音声を使用します。「基本周波数(F0)」「話速」「音量」が反映されます（波形表示・MP3保存は独自エンジンのみ対応）。
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>2. 日本語テキスト入力</span>
       <span id="charCount" style="font-family:var(--font-mono);color:var(--text-muted);">0文字</span>
     </div>
 
-    <div class="preset-quick">
-      <button type="button" onclick="applyVoicePreset('standard')">標準声</button>
-      <button type="button" onclick="applyVoicePreset('female')">高め・明瞭</button>
-      <button type="button" onclick="applyVoicePreset('deep')">低音・太め</button>
-      <button type="button" onclick="applyVoicePreset('whisper')">ささやき風</button>
-      <button type="button" onclick="applyVoicePreset('robot')">硬質・機械調</button>
-    </div>
-
-    <textarea id="speechText" placeholder="ここに日本語の文章を入力してください（漢字・ひらがな・カタカナ・句読点対応）">こんにちは。これは人体の声帯と声道の共鳴を物理計算して生成する、独自の音声合成エンジンです。雑音を抑えて聞き取りやすく調整しました。</textarea>
+    <textarea id="speechText" placeholder="ここに日本語の文章を入力してください（漢字・ひらがな・カタカナ・句読点対応）">こんにちは。上のメニューから、独自物理エンジンの声質キャラクターや、端末に内蔵されている読み上げ音声を自由に選べるようになりました。</textarea>
 
     <div>
       <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px;">自動音素・アクセント変換プレビュー:</div>
@@ -438,7 +512,7 @@
     </div>
 
     <div class="section-title">
-      <span>2. 音声合成・再生コントロール</span>
+      <span>3. 音声合成・再生コントロール</span>
       <span id="synthState" style="color:var(--accent-2);font-family:var(--font-mono);">READY</span>
     </div>
 
@@ -464,7 +538,7 @@
     </div>
 
     <div class="section-title">
-      <span>3. MP3 音声ファイル書き出し</span>
+      <span>4. MP3 音声ファイル書き出し</span>
     </div>
 
     <div class="export-grid">
@@ -482,7 +556,7 @@
   <!-- Right Column: Acoustic & Speech Parameters -->
   <section class="panel">
     <div class="section-title">
-      <span>4. 発声機構パラメータ調整（ダイヤル上下ドラッグ / スライダー / 数値入力 同期）</span>
+      <span>5. 発声機構パラメータ調整（ダイヤル上下ドラッグ / スライダー / 数値入力 同期）</span>
     </div>
 
     <div class="tabs" id="paramTabs">
@@ -501,24 +575,25 @@
 
 <script>
 /* ==========================================================================
-   1. PARAMETER DEFINITIONS & STATE MANAGEMENT (ノイズ低減・明瞭化チューニング済)
+   1. PARAMETER DEFINITIONS & STATE MANAGEMENT
    ========================================================================== */
 const SCHEMA_VERSION = 1;
+let currentEngineMode = 'custom'; // 'custom' | 'system'
 
 const PARAM_DEFS = [
-  // 声帯関連 (Vocal Folds)
+  // 声帯関連
   { id: 'f0', category: 'vocalFolds', label: '基本周波数 (F0)', unit: 'Hz', min: 65, max: 420, step: 1, default: 175 },
   { id: 'vocalFoldStrength', category: 'vocalFolds', label: '声帯振動の強さ', unit: 'ratio', min: 0.1, max: 1.0, step: 0.01, default: 0.85 },
   { id: 'vocalFoldPeriod', category: 'vocalFolds', label: '声帯の振動周期係数', unit: 'x', min: 0.7, max: 1.4, step: 0.01, default: 1.0 },
   { id: 'vocalFoldClosure', category: 'vocalFolds', label: '声帯の閉鎖特性', unit: 'ratio', min: 0.1, max: 0.95, step: 0.01, default: 0.68 },
   { id: 'vocalFoldIrregularity', category: 'vocalFolds', label: '声帯振動の不規則性', unit: 'jitter', min: 0.0, max: 0.5, step: 0.005, default: 0.02 },
 
-  // 声道関連 (Vocal Tract)
+  // 声道関連
   { id: 'vocalTractLength', category: 'vocalTract', label: '声道の長さ', unit: 'x', min: 0.65, max: 1.45, step: 0.01, default: 0.98 },
   { id: 'vocalTractResonance', category: 'vocalTract', label: '声道の共鳴特性 (Q)', unit: 'Q', min: 0.3, max: 2.0, step: 0.02, default: 1.15 },
   { id: 'vocalTractShape', category: 'vocalTract', label: '声道形状・口腔開き', unit: 'bias', min: -0.5, max: 0.5, step: 0.01, default: 0.05 },
 
-  // フォルマント関連 (Formants)
+  // フォルマント関連
   { id: 'f1', category: 'formants', label: '第1フォルマント (F1基準)', unit: 'Hz', min: 250, max: 1000, step: 5, default: 560 },
   { id: 'f2', category: 'formants', label: '第2フォルマント (F2基準)', unit: 'Hz', min: 700, max: 2800, step: 10, default: 1480 },
   { id: 'f3', category: 'formants', label: '第3フォルマント (F3基準)', unit: 'Hz', min: 1700, max: 3600, step: 10, default: 2520 },
@@ -532,21 +607,21 @@ const PARAM_DEFS = [
   { id: 'f3Gain', category: 'formants', label: 'F3 強度', unit: 'x', min: 0.0, max: 2.0, step: 0.02, default: 0.55 },
   { id: 'f4Gain', category: 'formants', label: 'F4 強度', unit: 'x', min: 0.0, max: 2.0, step: 0.02, default: 0.30 },
 
-  // 鼻腔共鳴 (Nasal)
+  // 鼻腔共鳴
   { id: 'nasalResonance', category: 'nasal', label: '鼻腔共鳴の強さ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.12 },
 
-  // 呼吸関連 (Breath - 雑音を抑えた低ノイズ初期値)
+  // 呼吸関連
   { id: 'breathiness', category: 'breath', label: '息の混合量', unit: 'ratio', min: 0.0, max: 0.8, step: 0.005, default: 0.025 },
   { id: 'breathNoise', category: 'breath', label: '息のノイズ成分 (高域)', unit: 'ratio', min: 0.0, max: 0.8, step: 0.005, default: 0.04 },
 
-  // 音色・発声関連 (Timbre)
+  // 音色・発声関連
   { id: 'clarity', category: 'timbre', label: '声の明瞭度', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.78 },
   { id: 'smoothness', category: 'timbre', label: '声の滑らかさ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.72 },
   { id: 'thickness', category: 'timbre', label: '声の太さ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.60 },
   { id: 'brightness', category: 'timbre', label: '声の明るさ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.52 },
   { id: 'hardness', category: 'timbre', label: '声の硬さ・柔らかさ', unit: 'hard', min: 0.0, max: 1.0, step: 0.01, default: 0.45 },
 
-  // 話し方関連 (Speech / Prosody)
+  // 話し方関連
   { id: 'speed', category: 'speech', label: '話速', unit: 'x', min: 0.5, max: 2.0, step: 0.02, default: 1.0 },
   { id: 'pitchVariation', category: 'speech', label: '音程の変化', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.52 },
   { id: 'intonation', category: 'speech', label: '抑揚 (アクセント幅)', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.62 },
@@ -564,7 +639,75 @@ function initDefaultState() {
 initDefaultState();
 
 /* ==========================================================================
-   2. UI BUILDER: SYNCHRONIZED ROTARY DIAL + SLIDER + NUMBER INPUT
+   2. ENGINE MODE & SYSTEM VOICE SELECTOR
+   ========================================================================== */
+let systemVoices = [];
+
+function setEngineMode(mode) {
+  currentEngineMode = mode;
+  stopPlayback(true);
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  document.getElementById('modeCustomBtn').classList.toggle('active', mode === 'custom');
+  document.getElementById('modeSystemBtn').classList.toggle('active', mode === 'system');
+  document.getElementById('customVoiceSelectorWrap').style.display = mode === 'custom' ? 'block' : 'none';
+  document.getElementById('systemVoiceSelectorWrap').style.display = mode === 'system' ? 'block' : 'none';
+  document.getElementById('activeEngineBadge').textContent = mode === 'custom' ? '独自物理声道エンジン' : '端末・OS標準ボイス';
+
+  const btnSynth = document.getElementById('btnSynthesize');
+  const btnMp3 = document.getElementById('btnExportMp3');
+  if (mode === 'system') {
+    btnSynth.disabled = true;
+    btnMp3.disabled = true;
+    populateSystemVoices();
+  } else {
+    btnSynth.disabled = false;
+    btnMp3.disabled = false;
+  }
+}
+
+function populateSystemVoices() {
+  const select = document.getElementById('systemVoiceSelect');
+  if (!('speechSynthesis' in window)) {
+    select.innerHTML = '<option value="">このブラウザは標準音声に非対応です</option>';
+    return;
+  }
+
+  const allVoices = window.speechSynthesis.getVoices();
+  // 日本語音声を優先して上に並べる
+  const jaVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().includes('ja'));
+  const otherVoices = allVoices.filter(v => !v.lang || !v.lang.toLowerCase().includes('ja'));
+  systemVoices = [...jaVoices, ...otherVoices];
+
+  const prevVal = select.value;
+  select.innerHTML = '';
+
+  if (systemVoices.length === 0) {
+    select.innerHTML = '<option value="">音声リストを読み込み中... (↻を押してください)</option>';
+    return;
+  }
+
+  systemVoices.forEach((v, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    const isJa = v.lang && v.lang.toLowerCase().includes('ja');
+    opt.textContent = `${isJa ? '🇯🇵 ' : ''}${v.name} (${v.lang})`;
+    select.appendChild(opt);
+  });
+
+  if (prevVal && Number(prevVal) < systemVoices.length) {
+    select.value = prevVal;
+  }
+}
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = populateSystemVoices;
+}
+
+/* ==========================================================================
+   3. UI BUILDER: SYNCHRONIZED ROTARY DIAL + SLIDER + NUMBER INPUT
    ========================================================================== */
 function polarToCartesian(cx, cy, r, angleDeg) {
   const rad = (angleDeg - 90) * Math.PI / 180.0;
@@ -641,12 +784,10 @@ function buildParameterPanels() {
 
       uiRegistry[def.id] = { arc, needle, slider, numInput };
 
-      // Slider input
       slider.addEventListener('input', () => {
         updateControlVisuals(def.id, parseFloat(slider.value));
       });
 
-      // Number input
       numInput.addEventListener('input', () => {
         const parsed = parseFloat(numInput.value);
         if (!Number.isNaN(parsed)) {
@@ -667,7 +808,6 @@ function buildParameterPanels() {
         updateControlVisuals(def.id, Number.isNaN(parsed) ? def.default : parsed);
       });
 
-      // Pointer drag on rotary dial (Mouse & Touch / iPad Safari compatible)
       let dragging = false;
       let startY = 0;
       let startVal = def.default;
@@ -711,7 +851,6 @@ function buildParameterPanels() {
     container.appendChild(grid);
   });
 
-  // Tab switching
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -723,7 +862,7 @@ function buildParameterPanels() {
 }
 
 /* ==========================================================================
-   3. JAPANESE TEXT TO PHONEME & PROSODY ANALYZER
+   4. JAPANESE TEXT TO PHONEME & PROSODY ANALYZER
    ========================================================================== */
 const KANJI_DICT = [
   ['こんにちは', 'コンニチハ'], ['こんばんは', 'コンバンハ'], ['ありがとう', 'アリガトウ'],
@@ -752,7 +891,8 @@ const KANJI_DICT = [
   ['特性', 'トクセイ'], ['形状', 'ケイジョウ'], ['帯域幅', 'タイイキハバ'],
   ['強度', 'キョウド'], ['混合', 'コンゴウ'], ['成分', 'セイブン'],
   ['間隔', 'カンカク'], ['完了', 'カンリョウ'], ['雑音', 'ザツオン'],
-  ['抑えて', 'オサエテ'], ['聞き取り', 'キキトリ'], ['やすく', 'ヤスク']
+  ['選択', 'センタク'], ['端末', 'タンマツ'], ['内蔵', 'ナイゾウ'],
+  ['読み上げ', 'ヨミアゲ'], ['声質', 'セイシツ'], ['自由', 'ジユウ']
 ];
 
 const KANA_TO_MORA = {
@@ -833,7 +973,6 @@ function analyzeJapaneseText(rawText) {
     }
   }
 
-  // Assign Japanese mora pitch accent contour per breath phrase
   let phrase = [];
   const finalizePhrase = (isQuestion) => {
     const n = phrase.length;
@@ -862,7 +1001,7 @@ function analyzeJapaneseText(rawText) {
 }
 
 /* ==========================================================================
-   4. ACOUSTIC FORMANT & GLOTTAL PHYSICAL SYNTHESIS ENGINE (ノイズ低減版)
+   5. ACOUSTIC FORMANT & GLOTTAL PHYSICAL SYNTHESIS ENGINE
    ========================================================================== */
 const VOWEL_TARGETS = {
   a: { f1: 780, f2: 1220, f3: 2550, f4: 3500 },
@@ -957,10 +1096,7 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
     if (tok.type === 'pause') {
-      segments.push({
-        type: 'pause',
-        duration: baseMoraSec * tok.durMult
-      });
+      segments.push({ type: 'pause', duration: baseMoraSec * tok.durMult });
     } else if (tok.type === 'mora') {
       const cSpec = CONSONANT_SPECS[tok.c] || CONSONANT_SPECS[''];
       const vTarget = VOWEL_TARGETS[tok.v] || VOWEL_TARGETS.a;
@@ -968,22 +1104,10 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
       const vDur = tok.c === 'Q' ? 0 : Math.max(0.045, baseMoraSec - cDur * 0.5);
 
       if (cDur > 0) {
-        segments.push({
-          type: 'consonant',
-          cSpec,
-          vTarget,
-          duration: cDur,
-          pitchContour: tok.pitchContour || 0
-        });
+        segments.push({ type: 'consonant', cSpec, vTarget, duration: cDur, pitchContour: tok.pitchContour || 0 });
       }
       if (vDur > 0) {
-        segments.push({
-          type: 'vowel',
-          vName: tok.v,
-          vTarget,
-          duration: vDur,
-          pitchContour: tok.pitchContour || 0
-        });
+        segments.push({ type: 'vowel', vName: tok.v, vTarget, duration: vDur, pitchContour: tok.pitchContour || 0 });
       }
     }
   }
@@ -1016,7 +1140,7 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
   let phase = 0;
   let jitterOffset = 0;
   let shimmerOffset = 1.0;
-  let lpNoise = 0; // Smoothed pink-like noise state to prevent harsh white hiss
+  let lpNoise = 0;
 
   let curF1 = 560, curF2 = 1480, curF3 = 2520, curF4 = 3500;
   let cursor = 0;
@@ -1046,7 +1170,6 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
       const tLocal = n / segSamples;
       const tGlobal = cursor / totalSamples;
 
-      // Coarticulation interpolation
       const coartBlend = tLocal > 0.68 ? ((tLocal - 0.68) / 0.32) * 0.42 : 0;
       let targetF1 = (baseTarget.f1 * (1 - coartBlend) + nextTarget.f1 * coartBlend) * f1Ratio * tractScale * shapeShift;
       let targetF2 = (baseTarget.f2 * (1 - coartBlend) + nextTarget.f2 * coartBlend) * f2Ratio * tractScale;
@@ -1064,7 +1187,6 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
       curF3 += (targetF3 - curF3) * smoothFactor;
       curF4 += (targetF4 - curF4) * smoothFactor;
 
-      // Pitch contour calculation
       const declination = 1.0 - tGlobal * 0.07 * state.pitchVariation;
       const accentSemitones = seg.pitchContour * 4.5 * state.intonation * state.pitchVariation;
       const microProsody = Math.sin(2 * Math.PI * 5.2 * (cursor / sampleRate)) * 0.004 * state.pitchVariation;
@@ -1078,7 +1200,6 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
         shimmerOffset = 1.0 - Math.random() * 0.14 * irr;
       }
 
-      // LF Glottal Pulse Model
       const openPhase = Math.max(0.22, 1.0 - state.vocalFoldClosure * 0.68);
       let glottal = 0;
       if (phase < openPhase) {
@@ -1088,10 +1209,8 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
         const closeNorm = (phase - openPhase) / (1.0 - openPhase);
         glottal = -0.22 * (1.0 - state.hardness * 0.55) * Math.exp(-closeNorm * (4.0 + state.hardness * 8.0));
       }
-      // Boost core voiced glottal energy so speech dominates over noise
       glottal *= state.vocalFoldStrength * shimmerOffset * 1.45;
 
-      // Amplitude Envelope
       let ampEnv = 1.0;
       if (seg.type === 'vowel') {
         const atk = Math.min(1.0, n / (sampleRate * 0.011));
@@ -1104,7 +1223,6 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
       const isVoiced = seg.type === 'vowel' || seg.cSpec.voiced;
       const voicedSource = isVoiced ? glottal * ampEnv : 0;
 
-      // Band-limited smoothed breath & consonant friction noise (eliminates harsh static)
       const white = Math.random() * 2 - 1;
       lpNoise = lpNoise * 0.65 + white * 0.35;
 
@@ -1118,12 +1236,10 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
       noiseFilter.setBandpass(noiseCenter, 750 + state.breathNoise * 900, sampleRate);
       const shapedNoise = noiseFilter.process(lpNoise) * (breathAmount + consNoiseAmount + state.breathNoise * 0.05 * ampEnv) + burstPulse;
 
-      // Spectral tilt & warmth (thickness / brightness)
       const tiltCutoff = 700 + state.brightness * 2800 + state.hardness * 1000;
       tiltFilter.setLowpass(tiltCutoff, 0.72, sampleRate);
       const sourceSignal = tiltFilter.process(voicedSource) * (1.0 + state.thickness * 0.45) + shapedNoise;
 
-      // Parallel Formant Resonators (F1-F4)
       const qScale = 1.0 / state.vocalTractResonance;
       const clarityBwMult = 1.3 - state.clarity * 0.5;
 
@@ -1139,7 +1255,6 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
 
       let vocalOut = (y1 + y2 + y3 + y4) * 1.15;
 
-      // Nasal Cavity Branch
       const nasalMix = (seg.type === 'consonant' && seg.cSpec.nasal) || seg.vName === 'N'
         ? Math.max(0.55, state.nasalResonance)
         : state.nasalResonance * 0.35;
@@ -1151,13 +1266,11 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
         vocalOut = vocalOut * (1.0 - nasalMix * 0.35) + nasalSig * nasalMix;
       }
 
-      // Final gentle lowpass to remove digital hiss above 5.8kHz
       outputLp.setLowpass(4800 + state.brightness * 1800, 0.707, sampleRate);
       output[cursor] = outputLp.process(vocalOut);
     }
   }
 
-  // Normalize peak and apply master volume
   let peak = 0;
   for (let i = 0; i < totalSamples; i++) {
     const abs = Math.abs(output[i]);
@@ -1173,7 +1286,7 @@ async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
 }
 
 /* ==========================================================================
-   5. WEB AUDIO PLAYBACK & WAVEFORM VISUALIZER (iPad Safari Unlock Ready)
+   6. PLAYBACK & WAVEFORM VISUALIZER (CUSTOM DSP & SYSTEM SPEECH)
    ========================================================================== */
 let audioCtx = null;
 let currentPCM = null;
@@ -1228,6 +1341,15 @@ function drawWaveform(progressRatio = 0) {
   ctx.lineTo(w, h / 2);
   ctx.stroke();
 
+  if (currentEngineMode === 'system') {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('端末・OS標準ボイスモード（再生ボタンで選択した音声を読み上げます）', w / 2, h / 2 + 4);
+    ctx.restore();
+    return;
+  }
+
   if (currentPCM && currentPCM.length > 0) {
     const step = Math.max(1, Math.floor(currentPCM.length / w));
     const mid = h / 2;
@@ -1259,6 +1381,13 @@ function drawWaveform(progressRatio = 0) {
 }
 
 function stopPlayback(resetOffset = true) {
+  if (currentEngineMode === 'system' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    isPlaying = false;
+    document.getElementById('synthState').textContent = 'READY';
+    return;
+  }
+
   if (sourceNode) {
     try { sourceNode.stop(); } catch (_) {}
     sourceNode.disconnect();
@@ -1274,7 +1403,62 @@ function stopPlayback(resetOffset = true) {
   document.getElementById('synthState').textContent = currentPCM ? 'READY' : 'IDLE';
 }
 
+function startSystemSpeechPlayback() {
+  const text = document.getElementById('speechText').value.trim();
+  if (!text) {
+    showStatus('読み上げるテキストを入力してください。', 'error');
+    return;
+  }
+  if (!('speechSynthesis' in window)) {
+    showStatus('お使いのブラウザは標準読み上げ音声に対応していません。', 'error');
+    return;
+  }
+
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+    isPlaying = true;
+    document.getElementById('synthState').textContent = 'PLAYING (OS)';
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  const idx = parseInt(document.getElementById('systemVoiceSelect').value, 10);
+  if (!Number.isNaN(idx) && systemVoices[idx]) {
+    utter.voice = systemVoices[idx];
+    utter.lang = systemVoices[idx].lang || 'ja-JP';
+  } else {
+    utter.lang = 'ja-JP';
+  }
+
+  // パラメータの F0・話速・音量をシステム音声にも連動
+  utter.pitch = Math.max(0.4, Math.min(2.0, state.f0 / 175));
+  utter.rate = Math.max(0.5, Math.min(2.0, state.speed));
+  utter.volume = state.volume;
+
+  utter.onstart = () => {
+    isPlaying = true;
+    document.getElementById('synthState').textContent = 'PLAYING (OS)';
+  };
+  utter.onend = () => {
+    isPlaying = false;
+    document.getElementById('synthState').textContent = 'READY';
+  };
+  utter.onerror = (e) => {
+    isPlaying = false;
+    document.getElementById('synthState').textContent = 'ERROR';
+    showStatus(`標準音声再生エラー: ${e.error}`, 'error');
+  };
+
+  window.speechSynthesis.speak(utter);
+}
+
 function startPlayback() {
+  if (currentEngineMode === 'system') {
+    startSystemSpeechPlayback();
+    return;
+  }
+
   if (!audioBuffer) return;
   const ctx = ensureAudioContext();
   stopPlayback(false);
@@ -1306,6 +1490,15 @@ function startPlayback() {
 }
 
 function pausePlayback() {
+  if (currentEngineMode === 'system' && 'speechSynthesis' in window) {
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      isPlaying = false;
+      document.getElementById('synthState').textContent = 'PAUSED (OS)';
+    }
+    return;
+  }
+
   if (!isPlaying || !audioCtx) return;
   pauseOffset = audioCtx.currentTime - playStartTime;
   stopPlayback(false);
@@ -1313,6 +1506,11 @@ function pausePlayback() {
 }
 
 async function runSynthesis(autoPlay = false) {
+  if (currentEngineMode === 'system') {
+    if (autoPlay) startSystemSpeechPlayback();
+    return true;
+  }
+
   const text = document.getElementById('speechText').value;
   if (!text.trim()) {
     showStatus('読み上げるテキストを入力してください。', 'error');
@@ -1355,9 +1553,14 @@ async function runSynthesis(autoPlay = false) {
 }
 
 /* ==========================================================================
-   6. MP3 ENCODING & FILE DOWNLOAD
+   7. MP3 ENCODING & JSON PRESETS (9 CHARACTER VOICES)
    ========================================================================== */
 async function exportMp3File() {
+  if (currentEngineMode === 'system') {
+    showStatus('端末標準ボイスはブラウザ仕様上MP3書き出しできません。「独自物理声道エンジン」に切り替えて書き出してください。', 'error');
+    return;
+  }
+
   if (!currentPCM) {
     const ok = await runSynthesis(false);
     if (!ok) return;
@@ -1373,7 +1576,7 @@ async function exportMp3File() {
 
   try {
     if (typeof lamejs === 'undefined') {
-      throw new Error('MP3エンコーダライブラリ (lamejs) が読み込まれていません。ネットワーク接続を確認してください。');
+      throw new Error('MP3エンコーダライブラリ (lamejs) が読み込まれていません。');
     }
 
     const mp3encoder = new lamejs.Mp3Encoder(1, currentSampleRate, kbps);
@@ -1420,9 +1623,6 @@ function triggerDownload(blob, filename) {
   }, 200);
 }
 
-/* ==========================================================================
-   7. JSON PRESET SAVE & VALIDATED LOAD
-   ========================================================================== */
 function exportSettingsJson() {
   const presetName = document.getElementById('presetName').value.trim() || 'koeformant_preset';
   const payload = {
@@ -1439,18 +1639,9 @@ function exportSettingsJson() {
       vocalTractResonance: state.vocalTractResonance,
       vocalTractShape: state.vocalTractShape,
       formants: {
-        f1: state.f1,
-        f2: state.f2,
-        f3: state.f3,
-        f4: state.f4,
-        f1Bandwidth: state.f1Bandwidth,
-        f2Bandwidth: state.f2Bandwidth,
-        f3Bandwidth: state.f3Bandwidth,
-        f4Bandwidth: state.f4Bandwidth,
-        f1Gain: state.f1Gain,
-        f2Gain: state.f2Gain,
-        f3Gain: state.f3Gain,
-        f4Gain: state.f4Gain
+        f1: state.f1, f2: state.f2, f3: state.f3, f4: state.f4,
+        f1Bandwidth: state.f1Bandwidth, f2Bandwidth: state.f2Bandwidth, f3Bandwidth: state.f3Bandwidth, f4Bandwidth: state.f4Bandwidth,
+        f1Gain: state.f1Gain, f2Gain: state.f2Gain, f3Gain: state.f3Gain, f4Gain: state.f4Gain
       },
       nasalResonance: state.nasalResonance,
       breathiness: state.breathiness,
@@ -1482,15 +1673,9 @@ function importSettingsJson(file) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (!data || typeof data !== 'object') {
-        throw new Error('JSONのルート構造が不正です。');
-      }
-      if (data.version !== SCHEMA_VERSION) {
-        throw new Error(`未対応のバージョンです (version: ${data.version ?? 'なし'})。対応バージョン: ${SCHEMA_VERSION}`);
-      }
-      if (!data.voice && !data.speech) {
-        throw new Error('voice または speech セクションが見つかりません。');
-      }
+      if (!data || typeof data !== 'object') throw new Error('JSONのルート構造が不正です。');
+      if (data.version !== SCHEMA_VERSION) throw new Error(`未対応のバージョンです (version: ${data.version ?? 'なし'})。`);
+      if (!data.voice && !data.speech) throw new Error('voice または speech セクションが見つかりません。');
 
       const flatMap = {
         ...(data.voice || {}),
@@ -1526,30 +1711,52 @@ function importSettingsJson(file) {
 function applyVoicePreset(type) {
   initDefaultState();
   const presets = {
-    standard: { name: '標準ナチュラルボイス', overrides: {} },
+    standard: {
+      name: '標準ナチュラル',
+      overrides: {}
+    },
     female: {
-      name: '高め・明瞭ボイス',
+      name: 'クリアソプラノ',
       overrides: { f0: 255, vocalTractLength: 0.85, f1: 640, f2: 1680, f3: 2750, brightness: 0.65, thickness: 0.42, breathiness: 0.03 }
     },
+    anime: {
+      name: 'ブライトハイトーン',
+      overrides: { f0: 310, vocalTractLength: 0.78, f1: 690, f2: 1850, f3: 2950, brightness: 0.78, clarity: 0.88, intonation: 0.82, pitchVariation: 0.75, thickness: 0.35 }
+    },
+    boy: {
+      name: '少年ボイス',
+      overrides: { f0: 230, vocalTractLength: 0.88, f1: 620, f2: 1620, f3: 2680, hardness: 0.58, clarity: 0.84, speed: 1.08, thickness: 0.48 }
+    },
+    narrator: {
+      name: '落ち着いたナレーター',
+      overrides: { f0: 145, vocalTractLength: 1.04, smoothness: 0.86, clarity: 0.85, pitchVariation: 0.42, intonation: 0.50, speed: 0.94, thickness: 0.68 }
+    },
     deep: {
-      name: '低音・太めボイス',
-      overrides: { f0: 105, vocalTractLength: 1.16, f1: 490, f2: 1260, f3: 2250, thickness: 0.85, brightness: 0.38 }
+      name: '重厚バリトン',
+      overrides: { f0: 102, vocalTractLength: 1.18, f1: 480, f2: 1240, f3: 2220, thickness: 0.88, brightness: 0.36, f1Gain: 1.35 }
+    },
+    elder: {
+      name: '渋み・深みボイス',
+      overrides: { f0: 115, vocalTractLength: 1.12, vocalFoldIrregularity: 0.09, vocalFoldClosure: 0.55, breathiness: 0.05, thickness: 0.75, speed: 0.88 }
     },
     whisper: {
-      name: 'ささやき風ボイス',
-      overrides: { f0: 195, vocalFoldStrength: 0.25, vocalFoldClosure: 0.25, breathiness: 0.22, breathNoise: 0.24, hardness: 0.2 }
+      name: 'ソフトウィスパー',
+      overrides: { f0: 195, vocalFoldStrength: 0.28, vocalFoldClosure: 0.25, breathiness: 0.22, breathNoise: 0.22, hardness: 0.20, smoothness: 0.85 }
     },
     robot: {
-      name: '硬質・機械調ボイス',
-      overrides: { f0: 150, vocalFoldIrregularity: 0.0, pitchVariation: 0.05, intonation: 0.08, hardness: 0.9, vocalTractResonance: 1.75, smoothness: 0.25 }
+      name: 'メカ・アンドロイド',
+      overrides: { f0: 150, vocalFoldIrregularity: 0.0, pitchVariation: 0.04, intonation: 0.06, hardness: 0.92, vocalTractResonance: 1.78, smoothness: 0.22 }
     }
   };
 
   const chosen = presets[type] || presets.standard;
   document.getElementById('presetName').value = chosen.name;
+  const sel = document.getElementById('customVoiceSelect');
+  if (sel && sel.value !== type) sel.value = type;
+
   Object.entries(chosen.overrides).forEach(([k, v]) => { state[k] = v; });
   PARAM_DEFS.forEach(def => updateControlVisuals(def.id, state[def.id]));
-  showStatus(`プリセット「${chosen.name}」を適用しました。`, 'info');
+  showStatus(`声質モデル「${chosen.name}」を選択しました。`, 'info');
 }
 
 /* ==========================================================================
@@ -1578,6 +1785,7 @@ function updateTextPreview() {
 
 window.addEventListener('DOMContentLoaded', () => {
   buildParameterPanels();
+  populateSystemVoices();
   updateTextPreview();
   drawWaveform(0);
 
@@ -1585,6 +1793,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnSynthesize').addEventListener('click', () => runSynthesis(false));
   document.getElementById('btnPlay').addEventListener('click', async () => {
+    if (currentEngineMode === 'system') {
+      startSystemSpeechPlayback();
+      return;
+    }
     if (!audioBuffer) {
       await runSynthesis(true);
     } else {
@@ -1595,7 +1807,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnStop').addEventListener('click', () => stopPlayback(true));
 
   document.getElementById('waveformBox').addEventListener('click', (e) => {
-    if (!audioBuffer) return;
+    if (currentEngineMode === 'system' || !audioBuffer) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     pauseOffset = ratio * audioBuffer.duration;
