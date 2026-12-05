@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KoeFormant Studio - 物理声道モデル日本語音声合成</title>
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0f1117;
+      --bg-panel: #171b24;
+      --bg-card: #1e2330;
+      --bg-input: #12151d;
+      --border: #2c3344;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.16);
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #131720;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .preset-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+      touch-action: manipulation;
+    }
+
+    button:hover { background: #262d3d; border-color: #475569; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0369a1;
+      color: #fff;
+    }
+    button.primary:hover { background: #0369a1; }
+
+    button.success {
+      background: #059669;
+      border-color: #047857;
+      color: #fff;
+    }
+    button.success:hover { background: #047857; }
+
+    button.danger {
+      border-color: rgba(248, 113, 113, 0.4);
+      color: var(--danger);
+    }
+
+    /* Status & Error Banner */
+    #statusBanner {
+      display: none;
+      margin: 10px 16px 0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    #statusBanner.error {
+      display: flex;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+    }
+    #statusBanner.info {
+      display: flex;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid var(--accent);
+      color: #bae6fd;
+    }
+
+    /* Main Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 14px;
+      padding: 14px 16px 28px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    textarea#speechText {
+      width: 100%;
+      min-height: 115px;
+      resize: vertical;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .phoneme-preview {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      max-height: 58px;
+      overflow-y: auto;
+      word-break: break-all;
+    }
+
+    /* Transport & Waveform */
+    .transport-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .waveform-box {
+      position: relative;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      height: 110px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    canvas#waveCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .time-readout {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .progress-wrap {
+      height: 4px;
+      background: #0b0d12;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    /* Export Box */
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1fr 110px auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .tab-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 5px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .tab-content {
+      display: none;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .tab-content.active {
+      display: grid;
+    }
+
+    /* Parameter Control Card (Dial + Slider + Number) */
+    .param-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .param-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .param-label {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .param-unit {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .param-controls {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .dial-wrap {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      cursor: ns-resize;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .dial-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .slider-num-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .num-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .num-row input[type="number"] {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 6px;
+      text-align: right;
+    }
+
+    .preset-quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .preset-quick button {
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-badge">FORMANT DSP</span>
+    <h1>KoeFormant Studio</h1>
+  </div>
+  <div class="preset-toolbar">
+    <input type="text" id="presetName" value="標準ナチュラルボイス" placeholder="プリセット名" style="width: 165px;" />
+    <button id="btnResetParams" title="初期値に戻す">↺ 初期設定に戻す</button>
+    <button id="btnExportJson" class="primary">⬇ 設定をJSON保存</button>
+    <button id="btnImportJson">⬆ JSON読み込み</button>
+    <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
+  </div>
+</header>
+
+<div id="statusBanner">
+  <span id="statusText"></span>
+  <button onclick="hideStatus()" style="padding:2px 7px;font-size:11px;">閉じる</button>
+</div>
+
+<main class="workspace">
+  <!-- Left Column: Text, Transport, Waveform, MP3 Export -->
+  <section class="panel">
+    <div class="section-title">
+      <span>1. 日本語テキスト入力・音韻解析</span>
+      <span id="charCount" style="font-family:var(--font-mono);color:var(--text-muted);">0文字</span>
+    </div>
+
+    <div class="preset-quick">
+      <button type="button" onclick="applyVoicePreset('standard')">標準声</button>
+      <button type="button" onclick="applyVoicePreset('female')">高め・明瞭</button>
+      <button type="button" onclick="applyVoicePreset('deep')">低音・太め</button>
+      <button type="button" onclick="applyVoicePreset('whisper')">ささやき風</button>
+      <button type="button" onclick="applyVoicePreset('robot')">硬質・機械調</button>
+    </div>
+
+    <textarea id="speechText" placeholder="ここに日本語の文章を入力してください（漢字・ひらがな・カタカナ・句読点対応）">こんにちは。これは人体の声帯と声道の共鳴を物理計算して生成する、独自の音声合成エンジンです。雑音を抑えて聞き取りやすく調整しました。</textarea>
+
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px;">自動音素・アクセント変換プレビュー:</div>
+      <div id="phonemePreview" class="phoneme-preview"></div>
+    </div>
+
+    <div class="section-title">
+      <span>2. 音声合成・再生コントロール</span>
+      <span id="synthState" style="color:var(--accent-2);font-family:var(--font-mono);">READY</span>
+    </div>
+
+    <div class="transport-bar">
+      <button id="btnSynthesize" class="primary">⚙ 音声生成</button>
+      <button id="btnPlay" class="success">▶ 再生</button>
+      <button id="btnPause">⏸ 一時停止</button>
+      <button id="btnStop" class="danger">■ 停止</button>
+    </div>
+
+    <div class="progress-wrap">
+      <div id="synthProgress" class="progress-bar"></div>
+    </div>
+
+    <div class="waveform-box" id="waveformBox" title="クリックで再生位置をシーク">
+      <canvas id="waveCanvas"></canvas>
+    </div>
+
+    <div class="time-readout">
+      <span id="timeCurrent">00:00.00</span>
+      <span id="sampleInfo">24,000 Hz / Mono PCM</span>
+      <span id="timeTotal">00:00.00</span>
+    </div>
+
+    <div class="section-title">
+      <span>3. MP3 音声ファイル書き出し</span>
+    </div>
+
+    <div class="export-grid">
+      <input type="text" id="mp3FileName" value="koeformant_output" placeholder="ファイル名" />
+      <select id="mp3Bitrate" title="MP3ビットレート">
+        <option value="128">128 kbps</option>
+        <option value="192" selected>192 kbps</option>
+        <option value="256">256 kbps</option>
+        <option value="320">320 kbps</option>
+      </select>
+      <button id="btnExportMp3" class="primary">⬇ MP3書き出し</button>
+    </div>
+  </section>
+
+  <!-- Right Column: Acoustic & Speech Parameters -->
+  <section class="panel">
+    <div class="section-title">
+      <span>4. 発声機構パラメータ調整（ダイヤル上下ドラッグ / スライダー / 数値入力 同期）</span>
+    </div>
+
+    <div class="tabs" id="paramTabs">
+      <button class="tab-btn active" data-tab="vocalFolds">声帯 (Vocal Folds)</button>
+      <button class="tab-btn" data-tab="vocalTract">声道 (Vocal Tract)</button>
+      <button class="tab-btn" data-tab="formants">フォルマント (F1–F4)</button>
+      <button class="tab-btn" data-tab="nasal">鼻腔共鳴 (Nasal)</button>
+      <button class="tab-btn" data-tab="breath">呼吸 (Breath)</button>
+      <button class="tab-btn" data-tab="timbre">音色 (Timbre)</button>
+      <button class="tab-btn" data-tab="speech">話し方 (Prosody)</button>
+    </div>
+
+    <div id="tabPanelsContainer"></div>
+  </section>
+</main>
+
+<script>
+/* ==========================================================================
+   1. PARAMETER DEFINITIONS & STATE MANAGEMENT (ノイズ低減・明瞭化チューニング済)
+   ========================================================================== */
+const SCHEMA_VERSION = 1;
+
+const PARAM_DEFS = [
+  // 声帯関連 (Vocal Folds)
+  { id: 'f0', category: 'vocalFolds', label: '基本周波数 (F0)', unit: 'Hz', min: 65, max: 420, step: 1, default: 175 },
+  { id: 'vocalFoldStrength', category: 'vocalFolds', label: '声帯振動の強さ', unit: 'ratio', min: 0.1, max: 1.0, step: 0.01, default: 0.85 },
+  { id: 'vocalFoldPeriod', category: 'vocalFolds', label: '声帯の振動周期係数', unit: 'x', min: 0.7, max: 1.4, step: 0.01, default: 1.0 },
+  { id: 'vocalFoldClosure', category: 'vocalFolds', label: '声帯の閉鎖特性', unit: 'ratio', min: 0.1, max: 0.95, step: 0.01, default: 0.68 },
+  { id: 'vocalFoldIrregularity', category: 'vocalFolds', label: '声帯振動の不規則性', unit: 'jitter', min: 0.0, max: 0.5, step: 0.005, default: 0.02 },
+
+  // 声道関連 (Vocal Tract)
+  { id: 'vocalTractLength', category: 'vocalTract', label: '声道の長さ', unit: 'x', min: 0.65, max: 1.45, step: 0.01, default: 0.98 },
+  { id: 'vocalTractResonance', category: 'vocalTract', label: '声道の共鳴特性 (Q)', unit: 'Q', min: 0.3, max: 2.0, step: 0.02, default: 1.15 },
+  { id: 'vocalTractShape', category: 'vocalTract', label: '声道形状・口腔開き', unit: 'bias', min: -0.5, max: 0.5, step: 0.01, default: 0.05 },
+
+  // フォルマント関連 (Formants)
+  { id: 'f1', category: 'formants', label: '第1フォルマント (F1基準)', unit: 'Hz', min: 250, max: 1000, step: 5, default: 560 },
+  { id: 'f2', category: 'formants', label: '第2フォルマント (F2基準)', unit: 'Hz', min: 700, max: 2800, step: 10, default: 1480 },
+  { id: 'f3', category: 'formants', label: '第3フォルマント (F3基準)', unit: 'Hz', min: 1700, max: 3600, step: 10, default: 2520 },
+  { id: 'f4', category: 'formants', label: '第4フォルマント (F4基準)', unit: 'Hz', min: 2800, max: 4600, step: 10, default: 3500 },
+  { id: 'f1Bandwidth', category: 'formants', label: 'F1 帯域幅', unit: 'Hz', min: 35, max: 250, step: 5, default: 75 },
+  { id: 'f2Bandwidth', category: 'formants', label: 'F2 帯域幅', unit: 'Hz', min: 45, max: 320, step: 5, default: 95 },
+  { id: 'f3Bandwidth', category: 'formants', label: 'F3 帯域幅', unit: 'Hz', min: 60, max: 400, step: 5, default: 130 },
+  { id: 'f4Bandwidth', category: 'formants', label: 'F4 帯域幅', unit: 'Hz', min: 80, max: 500, step: 10, default: 180 },
+  { id: 'f1Gain', category: 'formants', label: 'F1 強度', unit: 'x', min: 0.1, max: 2.0, step: 0.02, default: 1.15 },
+  { id: 'f2Gain', category: 'formants', label: 'F2 強度', unit: 'x', min: 0.1, max: 2.0, step: 0.02, default: 0.95 },
+  { id: 'f3Gain', category: 'formants', label: 'F3 強度', unit: 'x', min: 0.0, max: 2.0, step: 0.02, default: 0.55 },
+  { id: 'f4Gain', category: 'formants', label: 'F4 強度', unit: 'x', min: 0.0, max: 2.0, step: 0.02, default: 0.30 },
+
+  // 鼻腔共鳴 (Nasal)
+  { id: 'nasalResonance', category: 'nasal', label: '鼻腔共鳴の強さ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.12 },
+
+  // 呼吸関連 (Breath - 雑音を抑えた低ノイズ初期値)
+  { id: 'breathiness', category: 'breath', label: '息の混合量', unit: 'ratio', min: 0.0, max: 0.8, step: 0.005, default: 0.025 },
+  { id: 'breathNoise', category: 'breath', label: '息のノイズ成分 (高域)', unit: 'ratio', min: 0.0, max: 0.8, step: 0.005, default: 0.04 },
+
+  // 音色・発声関連 (Timbre)
+  { id: 'clarity', category: 'timbre', label: '声の明瞭度', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.78 },
+  { id: 'smoothness', category: 'timbre', label: '声の滑らかさ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.72 },
+  { id: 'thickness', category: 'timbre', label: '声の太さ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.60 },
+  { id: 'brightness', category: 'timbre', label: '声の明るさ', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.52 },
+  { id: 'hardness', category: 'timbre', label: '声の硬さ・柔らかさ', unit: 'hard', min: 0.0, max: 1.0, step: 0.01, default: 0.45 },
+
+  // 話し方関連 (Speech / Prosody)
+  { id: 'speed', category: 'speech', label: '話速', unit: 'x', min: 0.5, max: 2.0, step: 0.02, default: 1.0 },
+  { id: 'pitchVariation', category: 'speech', label: '音程の変化', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.52 },
+  { id: 'intonation', category: 'speech', label: '抑揚 (アクセント幅)', unit: 'ratio', min: 0.0, max: 1.0, step: 0.01, default: 0.62 },
+  { id: 'volume', category: 'speech', label: '音量', unit: 'ratio', min: 0.05, max: 1.0, step: 0.01, default: 0.85 },
+  { id: 'phonemeInterval', category: 'speech', label: '発音間隔 (モーラ長)', unit: 'ms', min: 70, max: 240, step: 2, default: 125 },
+  { id: 'sentenceEndIntonation', category: 'speech', label: '文末のイントネーション', unit: 'bias', min: -1.0, max: 1.0, step: 0.02, default: -0.22 }
+];
+
+const state = {};
+const uiRegistry = {};
+
+function initDefaultState() {
+  PARAM_DEFS.forEach(p => { state[p.id] = p.default; });
+}
+initDefaultState();
+
+/* ==========================================================================
+   2. UI BUILDER: SYNCHRONIZED ROTARY DIAL + SLIDER + NUMBER INPUT
+   ========================================================================== */
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = (angleDeg - 90) * Math.PI / 180.0;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArc(cx, cy, r, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, r, endAngle);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArc = endAngle - startAngle <= 180 ? '0' : '1';
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+function updateControlVisuals(id, val) {
+  const def = PARAM_DEFS.find(d => d.id === id);
+  const refs = uiRegistry[id];
+  if (!def || !refs) return;
+
+  const clamped = Math.min(def.max, Math.max(def.min, val));
+  state[id] = clamped;
+
+  const norm = (clamped - def.min) / (def.max - def.min || 1);
+  const angle = -135 + norm * 270;
+
+  refs.arc.setAttribute('d', describeArc(22, 22, 16, -135, Math.max(-134.5, angle)));
+  const pointerEnd = polarToCartesian(22, 22, 13, angle);
+  refs.needle.setAttribute('x2', pointerEnd.x.toFixed(2));
+  refs.needle.setAttribute('y2', pointerEnd.y.toFixed(2));
+
+  refs.slider.value = clamped;
+  refs.numInput.value = Number(clamped.toFixed(4));
+}
+
+function buildParameterPanels() {
+  const container = document.getElementById('tabPanelsContainer');
+  const categories = ['vocalFolds', 'vocalTract', 'formants', 'nasal', 'breath', 'timbre', 'speech'];
+
+  categories.forEach((cat, idx) => {
+    const grid = document.createElement('div');
+    grid.className = 'tab-content' + (idx === 0 ? ' active' : '');
+    grid.dataset.tabPanel = cat;
+
+    PARAM_DEFS.filter(p => p.category === cat).forEach(def => {
+      const card = document.createElement('div');
+      card.className = 'param-card';
+
+      card.innerHTML = `
+        <div class="param-header">
+          <span class="param-label">${def.label}</span>
+          <span class="param-unit">${def.unit}</span>
+        </div>
+        <div class="param-controls">
+          <div class="dial-wrap" title="上下ドラッグで調整">
+            <svg viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="16" fill="#12151d" stroke="#2c3344" stroke-width="3.5" />
+              <path class="dial-arc" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" />
+              <line class="dial-needle" x1="22" y1="22" x2="22" y2="9" stroke="#f8fafc" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="slider-num-col">
+            <input type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${def.default}" />
+            <div class="num-row">
+              <input type="number" min="${def.min}" max="${def.max}" step="${def.step}" value="${def.default}" />
+            </div>
+          </div>
+        </div>
+      `;
+
+      const dialWrap = card.querySelector('.dial-wrap');
+      const arc = card.querySelector('.dial-arc');
+      const needle = card.querySelector('.dial-needle');
+      const slider = card.querySelector('input[type="range"]');
+      const numInput = card.querySelector('input[type="number"]');
+
+      uiRegistry[def.id] = { arc, needle, slider, numInput };
+
+      // Slider input
+      slider.addEventListener('input', () => {
+        updateControlVisuals(def.id, parseFloat(slider.value));
+      });
+
+      // Number input
+      numInput.addEventListener('input', () => {
+        const parsed = parseFloat(numInput.value);
+        if (!Number.isNaN(parsed)) {
+          const clamped = Math.min(def.max, Math.max(def.min, parsed));
+          state[def.id] = clamped;
+          const norm = (clamped - def.min) / (def.max - def.min || 1);
+          const angle = -135 + norm * 270;
+          arc.setAttribute('d', describeArc(22, 22, 16, -135, Math.max(-134.5, angle)));
+          const pointerEnd = polarToCartesian(22, 22, 13, angle);
+          needle.setAttribute('x2', pointerEnd.x.toFixed(2));
+          needle.setAttribute('y2', pointerEnd.y.toFixed(2));
+          slider.value = clamped;
+        }
+      });
+
+      numInput.addEventListener('change', () => {
+        const parsed = parseFloat(numInput.value);
+        updateControlVisuals(def.id, Number.isNaN(parsed) ? def.default : parsed);
+      });
+
+      // Pointer drag on rotary dial (Mouse & Touch / iPad Safari compatible)
+      let dragging = false;
+      let startY = 0;
+      let startVal = def.default;
+
+      const onPointerMove = (e) => {
+        if (!dragging) return;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const deltaY = startY - clientY;
+        const range = def.max - def.min;
+        const raw = startVal + (deltaY / 140) * range;
+        const stepped = Math.round(raw / def.step) * def.step;
+        updateControlVisuals(def.id, stepped);
+      };
+
+      const onPointerUp = () => {
+        dragging = false;
+        window.removeEventListener('mousemove', onPointerMove);
+        window.removeEventListener('mouseup', onPointerUp);
+        window.removeEventListener('touchmove', onPointerMove);
+        window.removeEventListener('touchend', onPointerUp);
+      };
+
+      const onPointerDown = (e) => {
+        e.preventDefault();
+        dragging = true;
+        startY = e.touches ? e.touches[0].clientY : e.clientY;
+        startVal = state[def.id];
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+      };
+
+      dialWrap.addEventListener('mousedown', onPointerDown);
+      dialWrap.addEventListener('touchstart', onPointerDown, { passive: false });
+
+      grid.appendChild(card);
+      updateControlVisuals(def.id, def.default);
+    });
+
+    container.appendChild(grid);
+  });
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelector(`[data-tab-panel="${btn.dataset.tab}"]`).classList.add('active');
+    });
+  });
+}
+
+/* ==========================================================================
+   3. JAPANESE TEXT TO PHONEME & PROSODY ANALYZER
+   ========================================================================== */
+const KANJI_DICT = [
+  ['こんにちは', 'コンニチハ'], ['こんばんは', 'コンバンハ'], ['ありがとう', 'アリガトウ'],
+  ['音声合成', 'オンセイゴウセイ'], ['音声', 'オンセイ'], ['合成', 'ゴウセイ'],
+  ['人体', 'ジンタイ'], ['発声', 'ハッセイ'], ['機構', 'キコウ'],
+  ['声帯', 'セイタイ'], ['声道', 'セイドウ'], ['共鳴', 'キョウメイ'],
+  ['鼻腔', 'ビクウ'], ['呼吸', 'コキュウ'], ['周波数', 'シュウハスウ'],
+  ['物理計算', 'ブツリケイサン'], ['物理', 'ブツリ'], ['計算', 'ケイサン'],
+  ['独自', 'ドクジ'], ['日本語', 'ニホンゴ'], ['日本', 'ニホン'],
+  ['文章', 'ブンショウ'], ['入力', 'ニュウリョク'], ['再生', 'サイセイ'],
+  ['停止', 'テイシ'], ['一時停止', 'イチジテイシ'], ['書き出し', 'カキダシ'],
+  ['読み込み', 'ヨミコミ'], ['保存', 'ホゾン'], ['設定', 'セッテイ'],
+  ['調整', 'チョウセイ'], ['明瞭度', 'メイリョウド'], ['明瞭', 'メイリョウ'],
+  ['滑らか', 'ナメラカ'], ['太さ', 'フトサ'], ['明るさ', 'アカルサ'],
+  ['硬さ', 'カタサ'], ['柔らかさ', 'ヤワラカサ'], ['話速', 'ワソク'],
+  ['音程', 'オンテイ'], ['抑揚', 'ヨクヨウ'], ['音量', 'オンリョウ'],
+  ['文末', 'ブンマツ'], ['生成', 'セイセイ'], ['確認', 'カクニン'],
+  ['実験', 'ジッケン'], ['成功', 'セイコウ'], ['環境', 'カンキョウ'],
+  ['開発', 'カイハツ'], ['機能', 'キノウ'], ['波形', 'ハケイ'],
+  ['表示', 'ヒョウジ'], ['時間', 'ジカン'], ['今日', 'キョウ'],
+  ['明日', 'アシタ'], ['昨日', 'キノウ'], ['私', 'ワタシ'],
+  ['僕', 'ボク'], ['声', 'コエ'], ['音', 'オト'], ['人', 'ヒト'],
+  ['体', 'カラダ'], ['息', 'イキ'], ['言葉', 'コトバ'], ['文字', 'モジ'],
+  ['長文', 'チョウブン'], ['自然', 'シゼン'], ['発音', 'ハツオン'],
+  ['変化', 'ヘンカ'], ['周期', 'シュウキ'], ['閉鎖', 'ヘイサ'],
+  ['特性', 'トクセイ'], ['形状', 'ケイジョウ'], ['帯域幅', 'タイイキハバ'],
+  ['強度', 'キョウド'], ['混合', 'コンゴウ'], ['成分', 'セイブン'],
+  ['間隔', 'カンカク'], ['完了', 'カンリョウ'], ['雑音', 'ザツオン'],
+  ['抑えて', 'オサエテ'], ['聞き取り', 'キキトリ'], ['やすく', 'ヤスク']
+];
+
+const KANA_TO_MORA = {
+  'ア': { c: '', v: 'a' }, 'イ': { c: '', v: 'i' }, 'ウ': { c: '', v: 'u' }, 'エ': { c: '', v: 'e' }, 'オ': { c: '', v: 'o' },
+  'カ': { c: 'k', v: 'a' }, 'キ': { c: 'k', v: 'i' }, 'ク': { c: 'k', v: 'u' }, 'ケ': { c: 'k', v: 'e' }, 'コ': { c: 'k', v: 'o' },
+  'ガ': { c: 'g', v: 'a' }, 'ギ': { c: 'g', v: 'i' }, 'グ': { c: 'g', v: 'u' }, 'ゲ': { c: 'g', v: 'e' }, 'ゴ': { c: 'g', v: 'o' },
+  'サ': { c: 's', v: 'a' }, 'シ': { c: 'sh', v: 'i' }, 'ス': { c: 's', v: 'u' }, 'セ': { c: 's', v: 'e' }, 'ソ': { c: 's', v: 'o' },
+  'ザ': { c: 'z', v: 'a' }, 'ジ': { c: 'j', v: 'i' }, 'ズ': { c: 'z', v: 'u' }, 'ゼ': { c: 'z', v: 'e' }, 'ゾ': { c: 'z', v: 'o' },
+  'タ': { c: 't', v: 'a' }, 'チ': { c: 'ch', v: 'i' }, 'ツ': { c: 'ts', v: 'u' }, 'テ': { c: 't', v: 'e' }, 'ト': { c: 't', v: 'o' },
+  'ダ': { c: 'd', v: 'a' }, 'ヂ': { c: 'j', v: 'i' }, 'ヅ': { c: 'z', v: 'u' }, 'デ': { c: 'd', v: 'e' }, 'ド': { c: 'd', v: 'o' },
+  'ナ': { c: 'n', v: 'a' }, 'ニ': { c: 'n', v: 'i' }, 'ヌ': { c: 'n', v: 'u' }, 'ネ': { c: 'n', v: 'e' }, 'ノ': { c: 'n', v: 'o' },
+  'ハ': { c: 'h', v: 'a' }, 'ヒ': { c: 'h', v: 'i' }, 'フ': { c: 'f', v: 'u' }, 'ヘ': { c: 'h', v: 'e' }, 'ホ': { c: 'h', v: 'o' },
+  'バ': { c: 'b', v: 'a' }, 'ビ': { c: 'b', v: 'i' }, 'ブ': { c: 'b', v: 'u' }, 'ベ': { c: 'b', v: 'e' }, 'ボ': { c: 'b', v: 'o' },
+  'パ': { c: 'p', v: 'a' }, 'ピ': { c: 'p', v: 'i' }, 'プ': { c: 'p', v: 'u' }, 'ペ': { c: 'p', v: 'e' }, 'ポ': { c: 'p', v: 'o' },
+  'マ': { c: 'm', v: 'a' }, 'ミ': { c: 'm', v: 'i' }, 'ム': { c: 'm', v: 'u' }, 'メ': { c: 'm', v: 'e' }, 'モ': { c: 'm', v: 'o' },
+  'ヤ': { c: 'y', v: 'a' }, 'ユ': { c: 'y', v: 'u' }, 'ヨ': { c: 'y', v: 'o' },
+  'ラ': { c: 'r', v: 'a' }, 'リ': { c: 'r', v: 'i' }, 'ル': { c: 'r', v: 'u' }, 'レ': { c: 'r', v: 'e' }, 'ロ': { c: 'r', v: 'o' },
+  'ワ': { c: 'w', v: 'a' }, 'ヲ': { c: 'w', v: 'o' }, 'ン': { c: 'N', v: 'N' }, 'ッ': { c: 'Q', v: '' },
+  'キャ': { c: 'ky', v: 'a' }, 'キュ': { c: 'ky', v: 'u' }, 'キョ': { c: 'ky', v: 'o' },
+  'ギャ': { c: 'gy', v: 'a' }, 'ギュ': { c: 'gy', v: 'u' }, 'ギョ': { c: 'gy', v: 'o' },
+  'シャ': { c: 'sh', v: 'a' }, 'シュ': { c: 'sh', v: 'u' }, 'ショ': { c: 'sh', v: 'o' },
+  'ジャ': { c: 'j', v: 'a' }, 'ジュ': { c: 'j', v: 'u' }, 'ジョ': { c: 'j', v: 'o' },
+  'チャ': { c: 'ch', v: 'a' }, 'チュ': { c: 'ch', v: 'u' }, 'チョ': { c: 'ch', v: 'o' },
+  'ニャ': { c: 'ny', v: 'a' }, 'ニュ': { c: 'ny', v: 'u' }, 'ニョ': { c: 'ny', v: 'o' },
+  'ヒャ': { c: 'hy', v: 'a' }, 'ヒュ': { c: 'hy', v: 'u' }, 'ヒョ': { c: 'hy', v: 'o' },
+  'ビャ': { c: 'by', v: 'a' }, 'ビュ': { c: 'by', v: 'u' }, 'ビョ': { c: 'by', v: 'o' },
+  'ピャ': { c: 'py', v: 'a' }, 'ピュ': { c: 'py', v: 'u' }, 'ピョ': { c: 'py', v: 'o' },
+  'ミャ': { c: 'my', v: 'a' }, 'ミュ': { c: 'my', v: 'u' }, 'ミョ': { c: 'my', v: 'o' },
+  'リャ': { c: 'ry', v: 'a' }, 'リュ': { c: 'ry', v: 'u' }, 'リョ': { c: 'ry', v: 'o' },
+  'ファ': { c: 'f', v: 'a' }, 'フィ': { c: 'f', v: 'i' }, 'フェ': { c: 'f', v: 'e' }, 'フォ': { c: 'f', v: 'o' },
+  'ティ': { c: 't', v: 'i' }, 'ディ': { c: 'd', v: 'i' }, 'ヴァ': { c: 'v', v: 'a' }, 'ヴィ': { c: 'v', v: 'i' }
+};
+
+function normalizeJapaneseText(raw) {
+  let txt = raw.trim();
+  for (const [word, reading] of KANJI_DICT) {
+    txt = txt.split(word).join(reading);
+  }
+  txt = txt.replace(/[\u3041-\u3096]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+  txt = txt.replace(/[0-9０-９]/g, d => {
+    const map = ['ゼロ', 'イチ', 'ニ', 'サン', 'ヨン', 'ゴ', 'ロク', 'ナナ', 'ハチ', 'キュウ'];
+    const n = d.charCodeAt(0) >= 0xFF10 ? d.charCodeAt(0) - 0xFF10 : parseInt(d, 10);
+    return map[n] || '';
+  });
+  return txt;
+}
+
+function analyzeJapaneseText(rawText) {
+  const katakana = normalizeJapaneseText(rawText);
+  const tokens = [];
+  let i = 0;
+
+  while (i < katakana.length) {
+    const ch = katakana[i];
+    const two = katakana.slice(i, i + 2);
+
+    if (ch === '。' || ch === '！' || ch === '!' || ch === '\n') {
+      tokens.push({ type: 'pause', durMult: 3.4, isSentenceEnd: true, isQuestion: false });
+      i++;
+    } else if (ch === '？' || ch === '?') {
+      tokens.push({ type: 'pause', durMult: 3.6, isSentenceEnd: true, isQuestion: true });
+      i++;
+    } else if (ch === '、' || ch === ',' || ch === '・' || ch === ' ') {
+      tokens.push({ type: 'pause', durMult: 1.7, isSentenceEnd: false, isQuestion: false });
+      i++;
+    } else if (ch === 'ー') {
+      const prev = [...tokens].reverse().find(t => t.type === 'mora' && t.v && t.v !== 'N');
+      tokens.push({ type: 'mora', c: '', v: prev ? prev.v : 'a', label: 'ー' });
+      i++;
+    } else if (KANA_TO_MORA[two]) {
+      tokens.push({ type: 'mora', ...KANA_TO_MORA[two], label: two });
+      i += 2;
+    } else if (KANA_TO_MORA[ch]) {
+      tokens.push({ type: 'mora', ...KANA_TO_MORA[ch], label: ch });
+      i++;
+    } else {
+      i++;
+    }
+  }
+
+  // Assign Japanese mora pitch accent contour per breath phrase
+  let phrase = [];
+  const finalizePhrase = (isQuestion) => {
+    const n = phrase.length;
+    if (n === 0) return;
+    const accentDrop = n > 2 ? Math.max(1, n - 2) : 1;
+    phrase.forEach((m, idx) => {
+      let pitchTarget = idx === 0 ? -0.35 : (idx <= accentDrop ? 0.65 : -0.25);
+      if (idx === n - 1) {
+        pitchTarget += isQuestion ? 0.95 : state.sentenceEndIntonation;
+      }
+      m.pitchContour = pitchTarget;
+    });
+    phrase = [];
+  };
+
+  tokens.forEach(tok => {
+    if (tok.type === 'mora') {
+      phrase.push(tok);
+    } else if (tok.type === 'pause') {
+      finalizePhrase(tok.isQuestion);
+    }
+  });
+  finalizePhrase(false);
+
+  return tokens;
+}
+
+/* ==========================================================================
+   4. ACOUSTIC FORMANT & GLOTTAL PHYSICAL SYNTHESIS ENGINE (ノイズ低減版)
+   ========================================================================== */
+const VOWEL_TARGETS = {
+  a: { f1: 780, f2: 1220, f3: 2550, f4: 3500 },
+  i: { f1: 290, f2: 2280, f3: 3020, f4: 3750 },
+  u: { f1: 330, f2: 1180, f3: 2350, f4: 3400 },
+  e: { f1: 490, f2: 1920, f3: 2650, f4: 3550 },
+  o: { f1: 470, f2: 880,  f3: 2450, f4: 3400 },
+  N: { f1: 270, f2: 1050, f3: 2250, f4: 3300 }
+};
+
+const CONSONANT_SPECS = {
+  '':   { dur: 0,     voiced: true,  noise: 0.0,  burst: false, nasal: false, f2Locus: null },
+  'k':  { dur: 0.038, voiced: false, noise: 0.16, burst: true,  nasal: false, f2Locus: 1850 },
+  'ky': { dur: 0.042, voiced: false, noise: 0.18, burst: true,  nasal: false, f2Locus: 2250 },
+  'g':  { dur: 0.036, voiced: true,  noise: 0.06, burst: true,  nasal: false, f2Locus: 1850 },
+  'gy': { dur: 0.040, voiced: true,  noise: 0.06, burst: true,  nasal: false, f2Locus: 2250 },
+  's':  { dur: 0.055, voiced: false, noise: 0.24, burst: false, nasal: false, f2Locus: 1650 },
+  'sh': { dur: 0.058, voiced: false, noise: 0.26, burst: false, nasal: false, f2Locus: 2050 },
+  'z':  { dur: 0.045, voiced: true,  noise: 0.12, burst: false, nasal: false, f2Locus: 1650 },
+  'j':  { dur: 0.048, voiced: true,  noise: 0.13, burst: true,  nasal: false, f2Locus: 2050 },
+  't':  { dur: 0.034, voiced: false, noise: 0.15, burst: true,  nasal: false, f2Locus: 1750 },
+  'ts': { dur: 0.052, voiced: false, noise: 0.22, burst: true,  nasal: false, f2Locus: 1750 },
+  'ch': { dur: 0.052, voiced: false, noise: 0.22, burst: true,  nasal: false, f2Locus: 2100 },
+  'd':  { dur: 0.032, voiced: true,  noise: 0.05, burst: true,  nasal: false, f2Locus: 1750 },
+  'n':  { dur: 0.042, voiced: true,  noise: 0.0,  burst: false, nasal: true,  f2Locus: 1700 },
+  'ny': { dur: 0.045, voiced: true,  noise: 0.0,  burst: false, nasal: true,  f2Locus: 2100 },
+  'h':  { dur: 0.044, voiced: false, noise: 0.16, burst: false, nasal: false, f2Locus: null },
+  'hy': { dur: 0.046, voiced: false, noise: 0.18, burst: false, nasal: false, f2Locus: 2200 },
+  'f':  { dur: 0.048, voiced: false, noise: 0.17, burst: false, nasal: false, f2Locus: 1100 },
+  'b':  { dur: 0.034, voiced: true,  noise: 0.04, burst: true,  nasal: false, f2Locus: 1100 },
+  'by': { dur: 0.038, voiced: true,  noise: 0.04, burst: true,  nasal: false, f2Locus: 1900 },
+  'p':  { dur: 0.034, voiced: false, noise: 0.14, burst: true,  nasal: false, f2Locus: 1100 },
+  'py': { dur: 0.038, voiced: false, noise: 0.14, burst: true,  nasal: false, f2Locus: 1900 },
+  'm':  { dur: 0.044, voiced: true,  noise: 0.0,  burst: false, nasal: true,  f2Locus: 1050 },
+  'my': { dur: 0.046, voiced: true,  noise: 0.0,  burst: false, nasal: true,  f2Locus: 1900 },
+  'y':  { dur: 0.038, voiced: true,  noise: 0.0,  burst: false, nasal: false, f2Locus: 2250 },
+  'r':  { dur: 0.028, voiced: true,  noise: 0.02, burst: true,  nasal: false, f2Locus: 1550 },
+  'ry': { dur: 0.032, voiced: true,  noise: 0.02, burst: true,  nasal: false, f2Locus: 2050 },
+  'w':  { dur: 0.040, voiced: true,  noise: 0.0,  burst: false, nasal: false, f2Locus: 900  },
+  'v':  { dur: 0.042, voiced: true,  noise: 0.09, burst: false, nasal: false, f2Locus: 1100 },
+  'N':  { dur: 0.0,   voiced: true,  noise: 0.0,  burst: false, nasal: true,  f2Locus: 1050 },
+  'Q':  { dur: 0.058, voiced: false, noise: 0.0,  burst: false, nasal: false, f2Locus: null }
+};
+
+class BiquadResonator {
+  constructor() {
+    this.b0 = 0; this.b1 = 0; this.b2 = 0;
+    this.a1 = 0; this.a2 = 0;
+    this.x1 = 0; this.x2 = 0;
+    this.y1 = 0; this.y2 = 0;
+  }
+
+  setBandpass(freq, bw, fs) {
+    const f = Math.min(fs * 0.45, Math.max(40, freq));
+    const bandwidth = Math.max(20, bw);
+    const r = Math.exp(-Math.PI * bandwidth / fs);
+    const cosW = Math.cos(2 * Math.PI * f / fs);
+    this.b0 = 1 - r;
+    this.b1 = 0;
+    this.b2 = -(1 - r) * r;
+    this.a1 = -2 * r * cosW;
+    this.a2 = r * r;
+  }
+
+  setLowpass(freq, q, fs) {
+    const f = Math.min(fs * 0.45, Math.max(60, freq));
+    const w0 = 2 * Math.PI * f / fs;
+    const alpha = Math.sin(w0) / (2 * Math.max(0.2, q));
+    const cosW = Math.cos(w0);
+    const a0 = 1 + alpha;
+    this.b0 = ((1 - cosW) / 2) / a0;
+    this.b1 = (1 - cosW) / a0;
+    this.b2 = ((1 - cosW) / 2) / a0;
+    this.a1 = (-2 * cosW) / a0;
+    this.a2 = (1 - alpha) / a0;
+  }
+
+  process(x) {
+    const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+    this.x2 = this.x1;
+    this.x1 = x;
+    this.y2 = this.y1;
+    this.y1 = y;
+    return y;
+  }
+}
+
+async function synthesizeSpeechPCM(tokens, sampleRate, onProgress) {
+  const baseMoraSec = (state.phonemeInterval / 1000) / state.speed;
+  const segments = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.type === 'pause') {
+      segments.push({
+        type: 'pause',
+        duration: baseMoraSec * tok.durMult
+      });
+    } else if (tok.type === 'mora') {
+      const cSpec = CONSONANT_SPECS[tok.c] || CONSONANT_SPECS[''];
+      const vTarget = VOWEL_TARGETS[tok.v] || VOWEL_TARGETS.a;
+      const cDur = cSpec.dur / state.speed;
+      const vDur = tok.c === 'Q' ? 0 : Math.max(0.045, baseMoraSec - cDur * 0.5);
+
+      if (cDur > 0) {
+        segments.push({
+          type: 'consonant',
+          cSpec,
+          vTarget,
+          duration: cDur,
+          pitchContour: tok.pitchContour || 0
+        });
+      }
+      if (vDur > 0) {
+        segments.push({
+          type: 'vowel',
+          vName: tok.v,
+          vTarget,
+          duration: vDur,
+          pitchContour: tok.pitchContour || 0
+        });
+      }
+    }
+  }
+
+  if (segments.length === 0) {
+    throw new Error('合成可能な音素が見つかりませんでした。日本語テキストを入力してください。');
+  }
+
+  const totalSec = segments.reduce((acc, s) => acc + s.duration, 0) + 0.08;
+  const totalSamples = Math.ceil(totalSec * sampleRate);
+  const output = new Float32Array(totalSamples);
+
+  const f1Res = new BiquadResonator();
+  const f2Res = new BiquadResonator();
+  const f3Res = new BiquadResonator();
+  const f4Res = new BiquadResonator();
+  const nasalRes = new BiquadResonator();
+  const nasalAnti = new BiquadResonator();
+  const noiseFilter = new BiquadResonator();
+  const tiltFilter = new BiquadResonator();
+  const outputLp = new BiquadResonator();
+
+  const tractScale = 1.0 / state.vocalTractLength;
+  const f1Ratio = state.f1 / 560;
+  const f2Ratio = state.f2 / 1480;
+  const f3Ratio = state.f3 / 2520;
+  const f4Ratio = state.f4 / 3500;
+  const shapeShift = 1.0 + state.vocalTractShape * 0.18;
+
+  let phase = 0;
+  let jitterOffset = 0;
+  let shimmerOffset = 1.0;
+  let lpNoise = 0; // Smoothed pink-like noise state to prevent harsh white hiss
+
+  let curF1 = 560, curF2 = 1480, curF3 = 2520, curF4 = 3500;
+  let cursor = 0;
+
+  for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+    const seg = segments[sIdx];
+    const nextSeg = segments[sIdx + 1];
+    const segSamples = Math.max(1, Math.floor(seg.duration * sampleRate));
+
+    if (sIdx % 8 === 0) {
+      if (onProgress) onProgress(Math.min(0.95, cursor / totalSamples));
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    if (seg.type === 'pause') {
+      for (let n = 0; n < segSamples && cursor < totalSamples; n++, cursor++) {
+        output[cursor] = 0;
+      }
+      continue;
+    }
+
+    const baseTarget = seg.vTarget;
+    const nextTarget = (nextSeg && nextSeg.vTarget) ? nextSeg.vTarget : baseTarget;
+    const smoothFactor = 0.0022 + (1.0 - state.smoothness) * 0.009;
+
+    for (let n = 0; n < segSamples && cursor < totalSamples; n++, cursor++) {
+      const tLocal = n / segSamples;
+      const tGlobal = cursor / totalSamples;
+
+      // Coarticulation interpolation
+      const coartBlend = tLocal > 0.68 ? ((tLocal - 0.68) / 0.32) * 0.42 : 0;
+      let targetF1 = (baseTarget.f1 * (1 - coartBlend) + nextTarget.f1 * coartBlend) * f1Ratio * tractScale * shapeShift;
+      let targetF2 = (baseTarget.f2 * (1 - coartBlend) + nextTarget.f2 * coartBlend) * f2Ratio * tractScale;
+      let targetF3 = (baseTarget.f3 * (1 - coartBlend) + nextTarget.f3 * coartBlend) * f3Ratio * tractScale;
+      let targetF4 = (baseTarget.f4 * (1 - coartBlend) + nextTarget.f4 * coartBlend) * f4Ratio * tractScale;
+
+      if (seg.type === 'consonant' && seg.cSpec.f2Locus) {
+        const locusBlend = 1.0 - tLocal;
+        targetF2 = targetF2 * (1 - locusBlend * 0.62) + (seg.cSpec.f2Locus * tractScale) * (locusBlend * 0.62);
+        targetF1 *= (1.0 - locusBlend * 0.38);
+      }
+
+      curF1 += (targetF1 - curF1) * smoothFactor;
+      curF2 += (targetF2 - curF2) * smoothFactor;
+      curF3 += (targetF3 - curF3) * smoothFactor;
+      curF4 += (targetF4 - curF4) * smoothFactor;
+
+      // Pitch contour calculation
+      const declination = 1.0 - tGlobal * 0.07 * state.pitchVariation;
+      const accentSemitones = seg.pitchContour * 4.5 * state.intonation * state.pitchVariation;
+      const microProsody = Math.sin(2 * Math.PI * 5.2 * (cursor / sampleRate)) * 0.004 * state.pitchVariation;
+      const effectiveF0 = (state.f0 / state.vocalFoldPeriod) * declination * Math.pow(2, accentSemitones / 12) * (1 + microProsody + jitterOffset);
+
+      phase += effectiveF0 / sampleRate;
+      if (phase >= 1.0) {
+        phase -= 1.0;
+        const irr = state.vocalFoldIrregularity;
+        jitterOffset = (Math.random() - 0.5) * 0.06 * irr;
+        shimmerOffset = 1.0 - Math.random() * 0.14 * irr;
+      }
+
+      // LF Glottal Pulse Model
+      const openPhase = Math.max(0.22, 1.0 - state.vocalFoldClosure * 0.68);
+      let glottal = 0;
+      if (phase < openPhase) {
+        const pNorm = phase / openPhase;
+        glottal = Math.sin(Math.PI * pNorm) * (1.0 + 0.38 * Math.sin(2 * Math.PI * pNorm));
+      } else {
+        const closeNorm = (phase - openPhase) / (1.0 - openPhase);
+        glottal = -0.22 * (1.0 - state.hardness * 0.55) * Math.exp(-closeNorm * (4.0 + state.hardness * 8.0));
+      }
+      // Boost core voiced glottal energy so speech dominates over noise
+      glottal *= state.vocalFoldStrength * shimmerOffset * 1.45;
+
+      // Amplitude Envelope
+      let ampEnv = 1.0;
+      if (seg.type === 'vowel') {
+        const atk = Math.min(1.0, n / (sampleRate * 0.011));
+        const rel = Math.min(1.0, (segSamples - n) / (sampleRate * 0.014));
+        ampEnv = atk * rel;
+      } else {
+        ampEnv = Math.sin(Math.PI * tLocal);
+      }
+
+      const isVoiced = seg.type === 'vowel' || seg.cSpec.voiced;
+      const voicedSource = isVoiced ? glottal * ampEnv : 0;
+
+      // Band-limited smoothed breath & consonant friction noise (eliminates harsh static)
+      const white = Math.random() * 2 - 1;
+      lpNoise = lpNoise * 0.65 + white * 0.35;
+
+      const glottalMod = phase < openPhase ? 1.0 : 0.25;
+      const breathAmount = state.breathiness * 0.14 * glottalMod * ampEnv;
+      const consNoiseAmount = seg.type === 'consonant' ? seg.cSpec.noise * 0.55 * ampEnv : 0;
+      const burstPulse = (seg.type === 'consonant' && seg.cSpec.burst && tLocal < 0.16)
+        ? (lpNoise * 0.38 * (1.0 - tLocal / 0.16)) : 0;
+
+      const noiseCenter = seg.type === 'consonant' ? (seg.cSpec.f2Locus || 2600) : (2100 + state.brightness * 1200);
+      noiseFilter.setBandpass(noiseCenter, 750 + state.breathNoise * 900, sampleRate);
+      const shapedNoise = noiseFilter.process(lpNoise) * (breathAmount + consNoiseAmount + state.breathNoise * 0.05 * ampEnv) + burstPulse;
+
+      // Spectral tilt & warmth (thickness / brightness)
+      const tiltCutoff = 700 + state.brightness * 2800 + state.hardness * 1000;
+      tiltFilter.setLowpass(tiltCutoff, 0.72, sampleRate);
+      const sourceSignal = tiltFilter.process(voicedSource) * (1.0 + state.thickness * 0.45) + shapedNoise;
+
+      // Parallel Formant Resonators (F1-F4)
+      const qScale = 1.0 / state.vocalTractResonance;
+      const clarityBwMult = 1.3 - state.clarity * 0.5;
+
+      f1Res.setBandpass(curF1, state.f1Bandwidth * qScale * clarityBwMult, sampleRate);
+      f2Res.setBandpass(curF2, state.f2Bandwidth * qScale * clarityBwMult, sampleRate);
+      f3Res.setBandpass(curF3, state.f3Bandwidth * qScale * clarityBwMult, sampleRate);
+      f4Res.setBandpass(curF4, state.f4Bandwidth * qScale * clarityBwMult, sampleRate);
+
+      const y1 = f1Res.process(sourceSignal) * state.f1Gain * (1.0 + state.thickness * 0.28);
+      const y2 = f2Res.process(sourceSignal) * state.f2Gain * (0.85 + state.clarity * 0.35);
+      const y3 = f3Res.process(sourceSignal) * state.f3Gain * (0.65 + state.brightness * 0.45);
+      const y4 = f4Res.process(sourceSignal) * state.f4Gain * (0.55 + state.brightness * 0.55);
+
+      let vocalOut = (y1 + y2 + y3 + y4) * 1.15;
+
+      // Nasal Cavity Branch
+      const nasalMix = (seg.type === 'consonant' && seg.cSpec.nasal) || seg.vName === 'N'
+        ? Math.max(0.55, state.nasalResonance)
+        : state.nasalResonance * 0.35;
+
+      if (nasalMix > 0.005) {
+        nasalRes.setBandpass(260 * tractScale, 65, sampleRate);
+        nasalAnti.setBandpass(1050 * tractScale, 140, sampleRate);
+        const nasalSig = nasalRes.process(sourceSignal) * 1.35 - nasalAnti.process(vocalOut) * 0.22;
+        vocalOut = vocalOut * (1.0 - nasalMix * 0.35) + nasalSig * nasalMix;
+      }
+
+      // Final gentle lowpass to remove digital hiss above 5.8kHz
+      outputLp.setLowpass(4800 + state.brightness * 1800, 0.707, sampleRate);
+      output[cursor] = outputLp.process(vocalOut);
+    }
+  }
+
+  // Normalize peak and apply master volume
+  let peak = 0;
+  for (let i = 0; i < totalSamples; i++) {
+    const abs = Math.abs(output[i]);
+    if (abs > peak) peak = abs;
+  }
+  const normGain = peak > 0.0001 ? (0.88 / peak) * state.volume : 1.0;
+  for (let i = 0; i < totalSamples; i++) {
+    output[i] = Math.tanh(output[i] * normGain * 1.15);
+  }
+
+  if (onProgress) onProgress(1.0);
+  return output;
+}
+
+/* ==========================================================================
+   5. WEB AUDIO PLAYBACK & WAVEFORM VISUALIZER (iPad Safari Unlock Ready)
+   ========================================================================== */
+let audioCtx = null;
+let currentPCM = null;
+let currentSampleRate = 24000;
+let audioBuffer = null;
+let sourceNode = null;
+let isPlaying = false;
+let playStartTime = 0;
+let pauseOffset = 0;
+let rafId = null;
+
+function ensureAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function formatTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(2).padStart(5, '0');
+  return `${String(m).padStart(2, '0')}:${s}`;
+}
+
+function drawWaveform(progressRatio = 0) {
+  const canvas = document.getElementById('waveCanvas');
+  const box = document.getElementById('waveformBox');
+  const dpr = window.devicePixelRatio || 1;
+  const w = box.clientWidth;
+  const h = box.clientHeight;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#0b0d12';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#1e2536';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  if (currentPCM && currentPCM.length > 0) {
+    const step = Math.max(1, Math.floor(currentPCM.length / w));
+    const mid = h / 2;
+
+    for (let x = 0; x < w; x++) {
+      let min = 1.0, max = -1.0;
+      const start = x * step;
+      for (let j = 0; j < step && start + j < currentPCM.length; j++) {
+        const v = currentPCM[start + j];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      const ratio = x / w;
+      ctx.fillStyle = ratio <= progressRatio ? '#38bdf8' : '#2d4a66';
+      const yTop = mid + min * mid * 0.92;
+      const yBot = mid + max * mid * 0.92;
+      ctx.fillRect(x, yTop, 1, Math.max(1, yBot - yTop));
+    }
+
+    const playX = progressRatio * w;
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(playX, 0);
+    ctx.lineTo(playX, h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function stopPlayback(resetOffset = true) {
+  if (sourceNode) {
+    try { sourceNode.stop(); } catch (_) {}
+    sourceNode.disconnect();
+    sourceNode = null;
+  }
+  isPlaying = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (resetOffset) {
+    pauseOffset = 0;
+    document.getElementById('timeCurrent').textContent = '00:00.00';
+    drawWaveform(0);
+  }
+  document.getElementById('synthState').textContent = currentPCM ? 'READY' : 'IDLE';
+}
+
+function startPlayback() {
+  if (!audioBuffer) return;
+  const ctx = ensureAudioContext();
+  stopPlayback(false);
+
+  if (pauseOffset >= audioBuffer.duration) {
+    pauseOffset = 0;
+  }
+
+  sourceNode = ctx.createBufferSource();
+  sourceNode.buffer = audioBuffer;
+  sourceNode.connect(ctx.destination);
+  playStartTime = ctx.currentTime - pauseOffset;
+  sourceNode.start(0, pauseOffset);
+  isPlaying = true;
+  document.getElementById('synthState').textContent = 'PLAYING';
+
+  const tick = () => {
+    if (!isPlaying) return;
+    const elapsed = ctx.currentTime - playStartTime;
+    if (elapsed >= audioBuffer.duration) {
+      stopPlayback(true);
+      return;
+    }
+    document.getElementById('timeCurrent').textContent = formatTime(elapsed);
+    drawWaveform(elapsed / audioBuffer.duration);
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+function pausePlayback() {
+  if (!isPlaying || !audioCtx) return;
+  pauseOffset = audioCtx.currentTime - playStartTime;
+  stopPlayback(false);
+  document.getElementById('synthState').textContent = 'PAUSED';
+}
+
+async function runSynthesis(autoPlay = false) {
+  const text = document.getElementById('speechText').value;
+  if (!text.trim()) {
+    showStatus('読み上げるテキストを入力してください。', 'error');
+    return false;
+  }
+
+  hideStatus();
+  stopPlayback(true);
+  const btnSynth = document.getElementById('btnSynthesize');
+  btnSynth.disabled = true;
+  document.getElementById('synthState').textContent = 'SYNTHESIZING...';
+
+  try {
+    const tokens = analyzeJapaneseText(text);
+    const ctx = ensureAudioContext();
+    currentSampleRate = 24000;
+
+    currentPCM = await synthesizeSpeechPCM(tokens, currentSampleRate, (prog) => {
+      document.getElementById('synthProgress').style.width = `${Math.round(prog * 100)}%`;
+    });
+
+    audioBuffer = ctx.createBuffer(1, currentPCM.length, currentSampleRate);
+    audioBuffer.getChannelData(0).set(currentPCM);
+
+    document.getElementById('timeTotal').textContent = formatTime(audioBuffer.duration);
+    document.getElementById('synthState').textContent = 'READY';
+    drawWaveform(0);
+
+    if (autoPlay) {
+      startPlayback();
+    }
+    return true;
+  } catch (err) {
+    showStatus(`音声合成エラー: ${err.message}`, 'error');
+    document.getElementById('synthState').textContent = 'ERROR';
+    return false;
+  } finally {
+    btnSynth.disabled = false;
+  }
+}
+
+/* ==========================================================================
+   6. MP3 ENCODING & FILE DOWNLOAD
+   ========================================================================== */
+async function exportMp3File() {
+  if (!currentPCM) {
+    const ok = await runSynthesis(false);
+    if (!ok) return;
+  }
+
+  const rawName = document.getElementById('mp3FileName').value.trim() || 'koeformant_output';
+  const fileName = rawName.endsWith('.mp3') ? rawName : `${rawName}.mp3`;
+  const kbps = parseInt(document.getElementById('mp3Bitrate').value, 10) || 192;
+
+  document.getElementById('synthState').textContent = 'ENCODING MP3...';
+  const btn = document.getElementById('btnExportMp3');
+  btn.disabled = true;
+
+  try {
+    if (typeof lamejs === 'undefined') {
+      throw new Error('MP3エンコーダライブラリ (lamejs) が読み込まれていません。ネットワーク接続を確認してください。');
+    }
+
+    const mp3encoder = new lamejs.Mp3Encoder(1, currentSampleRate, kbps);
+    const samplesInt16 = new Int16Array(currentPCM.length);
+    for (let i = 0; i < currentPCM.length; i++) {
+      const s = Math.max(-1, Math.min(1, currentPCM[i]));
+      samplesInt16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+
+    const mp3Data = [];
+    const blockSize = 1152;
+    for (let i = 0; i < samplesInt16.length; i += blockSize) {
+      const chunk = samplesInt16.subarray(i, i + blockSize);
+      const mp3buf = mp3encoder.encodeBuffer(chunk);
+      if (mp3buf.length > 0) mp3Data.push(mp3buf);
+      if (i % (blockSize * 40) === 0) {
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    const endBuf = mp3encoder.flush();
+    if (endBuf.length > 0) mp3Data.push(endBuf);
+
+    const blob = new Blob(mp3Data, { type: 'audio/mp3' });
+    triggerDownload(blob, fileName);
+    showStatus(`MP3ファイルを書き出しました: ${fileName} (${kbps} kbps)`, 'info');
+  } catch (err) {
+    showStatus(`MP3書き出しエラー: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    document.getElementById('synthState').textContent = 'READY';
+  }
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 200);
+}
+
+/* ==========================================================================
+   7. JSON PRESET SAVE & VALIDATED LOAD
+   ========================================================================== */
+function exportSettingsJson() {
+  const presetName = document.getElementById('presetName').value.trim() || 'koeformant_preset';
+  const payload = {
+    version: SCHEMA_VERSION,
+    presetName,
+    exportedAt: new Date().toISOString(),
+    voice: {
+      f0: state.f0,
+      vocalFoldStrength: state.vocalFoldStrength,
+      vocalFoldPeriod: state.vocalFoldPeriod,
+      vocalFoldClosure: state.vocalFoldClosure,
+      vocalFoldIrregularity: state.vocalFoldIrregularity,
+      vocalTractLength: state.vocalTractLength,
+      vocalTractResonance: state.vocalTractResonance,
+      vocalTractShape: state.vocalTractShape,
+      formants: {
+        f1: state.f1,
+        f2: state.f2,
+        f3: state.f3,
+        f4: state.f4,
+        f1Bandwidth: state.f1Bandwidth,
+        f2Bandwidth: state.f2Bandwidth,
+        f3Bandwidth: state.f3Bandwidth,
+        f4Bandwidth: state.f4Bandwidth,
+        f1Gain: state.f1Gain,
+        f2Gain: state.f2Gain,
+        f3Gain: state.f3Gain,
+        f4Gain: state.f4Gain
+      },
+      nasalResonance: state.nasalResonance,
+      breathiness: state.breathiness,
+      breathNoise: state.breathNoise,
+      clarity: state.clarity,
+      smoothness: state.smoothness,
+      thickness: state.thickness,
+      brightness: state.brightness,
+      hardness: state.hardness
+    },
+    speech: {
+      speed: state.speed,
+      pitchVariation: state.pitchVariation,
+      intonation: state.intonation,
+      volume: state.volume,
+      phonemeInterval: state.phonemeInterval,
+      sentenceEndIntonation: state.sentenceEndIntonation
+    }
+  };
+
+  const safeFile = presetName.replace(/[\\/:*?"<>|]/g, '_') + '.json';
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, safeFile);
+  showStatus(`設定をJSON保存しました: ${safeFile}`, 'info');
+}
+
+function importSettingsJson(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || typeof data !== 'object') {
+        throw new Error('JSONのルート構造が不正です。');
+      }
+      if (data.version !== SCHEMA_VERSION) {
+        throw new Error(`未対応のバージョンです (version: ${data.version ?? 'なし'})。対応バージョン: ${SCHEMA_VERSION}`);
+      }
+      if (!data.voice && !data.speech) {
+        throw new Error('voice または speech セクションが見つかりません。');
+      }
+
+      const flatMap = {
+        ...(data.voice || {}),
+        ...((data.voice && data.voice.formants) || {}),
+        ...(data.speech || {})
+      };
+
+      let missingCount = 0;
+      PARAM_DEFS.forEach(def => {
+        const rawVal = flatMap[def.id];
+        if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+          updateControlVisuals(def.id, rawVal);
+        } else {
+          updateControlVisuals(def.id, def.default);
+          missingCount++;
+        }
+      });
+
+      if (typeof data.presetName === 'string' && data.presetName.trim()) {
+        document.getElementById('presetName').value = data.presetName.trim();
+      }
+
+      const note = missingCount > 0 ? `（不足していた ${missingCount} 項目は初期値で安全に補完しました）` : '';
+      showStatus(`JSON設定を読み込み、全パラメータに反映しました。${note}`, 'info');
+    } catch (err) {
+      showStatus(`JSON読み込みエラー: ${err.message}`, 'error');
+    }
+  };
+  reader.onerror = () => showStatus('ファイルの読み込みに失敗しました。', 'error');
+  reader.readAsText(file);
+}
+
+function applyVoicePreset(type) {
+  initDefaultState();
+  const presets = {
+    standard: { name: '標準ナチュラルボイス', overrides: {} },
+    female: {
+      name: '高め・明瞭ボイス',
+      overrides: { f0: 255, vocalTractLength: 0.85, f1: 640, f2: 1680, f3: 2750, brightness: 0.65, thickness: 0.42, breathiness: 0.03 }
+    },
+    deep: {
+      name: '低音・太めボイス',
+      overrides: { f0: 105, vocalTractLength: 1.16, f1: 490, f2: 1260, f3: 2250, thickness: 0.85, brightness: 0.38 }
+    },
+    whisper: {
+      name: 'ささやき風ボイス',
+      overrides: { f0: 195, vocalFoldStrength: 0.25, vocalFoldClosure: 0.25, breathiness: 0.22, breathNoise: 0.24, hardness: 0.2 }
+    },
+    robot: {
+      name: '硬質・機械調ボイス',
+      overrides: { f0: 150, vocalFoldIrregularity: 0.0, pitchVariation: 0.05, intonation: 0.08, hardness: 0.9, vocalTractResonance: 1.75, smoothness: 0.25 }
+    }
+  };
+
+  const chosen = presets[type] || presets.standard;
+  document.getElementById('presetName').value = chosen.name;
+  Object.entries(chosen.overrides).forEach(([k, v]) => { state[k] = v; });
+  PARAM_DEFS.forEach(def => updateControlVisuals(def.id, state[def.id]));
+  showStatus(`プリセット「${chosen.name}」を適用しました。`, 'info');
+}
+
+/* ==========================================================================
+   8. EVENT LISTENERS & INITIALIZATION
+   ========================================================================== */
+function showStatus(msg, type = 'info') {
+  const banner = document.getElementById('statusBanner');
+  banner.className = type;
+  document.getElementById('statusText').textContent = msg;
+}
+
+function hideStatus() {
+  document.getElementById('statusBanner').className = '';
+}
+
+function updateTextPreview() {
+  const text = document.getElementById('speechText').value;
+  document.getElementById('charCount').textContent = `${text.length}文字`;
+  const tokens = analyzeJapaneseText(text);
+  const preview = tokens.map(t => {
+    if (t.type === 'pause') return t.isSentenceEnd ? (t.isQuestion ? '[/?]' : '[。]') : '[、]';
+    return `${t.c}${t.v}`;
+  }).join(' ');
+  document.getElementById('phonemePreview').textContent = preview || '(音素なし)';
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildParameterPanels();
+  updateTextPreview();
+  drawWaveform(0);
+
+  document.getElementById('speechText').addEventListener('input', updateTextPreview);
+
+  document.getElementById('btnSynthesize').addEventListener('click', () => runSynthesis(false));
+  document.getElementById('btnPlay').addEventListener('click', async () => {
+    if (!audioBuffer) {
+      await runSynthesis(true);
+    } else {
+      startPlayback();
+    }
+  });
+  document.getElementById('btnPause').addEventListener('click', pausePlayback);
+  document.getElementById('btnStop').addEventListener('click', () => stopPlayback(true));
+
+  document.getElementById('waveformBox').addEventListener('click', (e) => {
+    if (!audioBuffer) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    pauseOffset = ratio * audioBuffer.duration;
+    document.getElementById('timeCurrent').textContent = formatTime(pauseOffset);
+    drawWaveform(ratio);
+    if (isPlaying) startPlayback();
+  });
+
+  document.getElementById('btnExportMp3').addEventListener('click', exportMp3File);
+  document.getElementById('btnExportJson').addEventListener('click', exportSettingsJson);
+
+  const fileInput = document.getElementById('jsonFileInput');
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    fileInput.value = '';
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      importSettingsJson(e.target.files[0]);
+    }
+  });
+
+  document.getElementById('btnResetParams').addEventListener('click', () => {
+    applyVoicePreset('standard');
+  });
+
+  window.addEventListener('resize', () => {
+    const ratio = (audioBuffer && isPlaying && audioCtx)
+      ? (audioCtx.currentTime - playStartTime) / audioBuffer.duration
+      : (audioBuffer ? pauseOffset / audioBuffer.duration : 0);
+    drawWaveform(ratio);
+  });
+});
+</script>
+</body>
+</html>
